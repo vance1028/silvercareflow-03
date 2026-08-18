@@ -49,3 +49,21 @@ func validateObservationTarget(ctx context.Context, q sqler, taskID, careRoundID
 	}
 	return nil
 }
+
+func (p *Postgres) ObservationTaskID(ctx context.Context, observationID string) (string, error) {
+	return observationCareTaskID(ctx, p.pool, observationID)
+}
+
+func (t *transaction) ObservationTaskID(ctx context.Context, observationID string) (string, error) {
+	return observationCareTaskID(ctx, t.tx, observationID)
+}
+
+func observationCareTaskID(ctx context.Context, q sqler, observationID string) (string, error) {
+	var taskID string
+	if err := q.QueryRow(ctx, `SELECT care_task_id FROM care_observations WHERE id=$1`, observationID).Scan(&taskID); err == pgx.ErrNoRows {
+		return "", domain.ErrNotFound
+	} else if err != nil {
+		return "", fmt.Errorf("get observation task: %w", err)
+	}
+	return taskID, nil
+}

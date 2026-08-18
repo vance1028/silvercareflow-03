@@ -249,6 +249,19 @@ func (s *Service) SubmitObservation(ctx context.Context, meta RequestMeta, in re
 
 func (s *Service) ReviewObservation(ctx context.Context, meta RequestMeta, observationID, taskID string, accepted bool, observationVersion, taskVersion int64) error {
 	return s.repo.InTx(ctx, func(tx repository.Repository) error {
+		observation, ok := tx.(interface {
+			ObservationTaskID(context.Context, string) (string, error)
+		})
+		if !ok {
+			return fmt.Errorf("observation query repository unavailable")
+		}
+		actualCareTaskID, err := observation.ObservationTaskID(ctx, observationID)
+		if err != nil {
+			return err
+		}
+		if actualCareTaskID != taskID {
+			return fmt.Errorf("observation and task do not match: %w", domain.ErrConflict)
+		}
 		if err := tx.ReviewObservationRecord(ctx, observationID, accepted, observationVersion, s.now()); err != nil {
 			return err
 		}
