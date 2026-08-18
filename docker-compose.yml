@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-eldercare}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eldercare_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-eldercare_coordination}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - eldercare-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-eldercare} -d ${POSTGRES_DB:-eldercare_coordination}"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  backend:
+    build: ./backend
+    environment:
+      APP_ADDR: :8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-eldercare}:${POSTGRES_PASSWORD:-eldercare_dev}@postgres:5432/${POSTGRES_DB:-eldercare_coordination}?sslmode=disable
+      DATABASE_MAX_CONNS: ${DATABASE_MAX_CONNS:-12}
+      DATABASE_MIN_CONNS: ${DATABASE_MIN_CONNS:-2}
+      WORKER_INTERVAL: ${WORKER_INTERVAL:-5s}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend-admin:
+    build: ./frontend-admin
+    ports:
+      - "${FRONTEND_PORT:-8081}:80"
+    depends_on:
+      backend:
+        condition: service_started
+
+volumes:
+  eldercare-postgres:
